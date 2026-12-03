@@ -1,0 +1,11 @@
+# install torch/torchvision first (see README.md), then: pip install -r requirements.txt
+numpy<2
+plyfile
+opencv-python
+tqdm
+Pillow
+scipy
+scikit-learn
+hdbscan
+dearpygui
+git+https://github.com/facebookresearch/segment-anything.git
