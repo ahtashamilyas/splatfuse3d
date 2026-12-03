@@ -37,10 +37,3 @@ python train_features.py -m output/scene --feature_iterations 10000 --num_sample
 python gui.py -m output/scene
 python export.py -m output/scene --mask segmentation_res/<name>.pt --out object.ply
 ```
-
-
-## License
-
-PGSR allows educational, research and non-profit use only, and requires modifications to be
-open source; the Gaussian rasterizers carry similar non-commercial terms. See `licenses/`
-and the `LICENSE.md` files under `submodules/`.
