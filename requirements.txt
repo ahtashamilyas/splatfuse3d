@@ -8,4 +8,9 @@ scipy
 scikit-learn
 hdbscan
 dearpygui
-git+https://github.com/facebookresearch/segment-anything.git
+# SAM 3 imports these but does not declare them (scikit-image: hole filling on CPU; setuptools<81: pkg_resources)
+einops
+pycocotools
+psutil
+scikit-image
+setuptools<81

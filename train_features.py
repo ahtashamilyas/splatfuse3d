@@ -5,7 +5,7 @@ from random import randint
 
 import torch
 import torch.nn.functional as F
-from pytorch3d.ops import knn_points
+from scipy.spatial import cKDTree
 from sklearn.preprocessing import QuantileTransformer
 from tqdm import tqdm
 
@@ -141,8 +141,8 @@ def train(dataset, pipe, args):
 
     neighbours = None
     if args.smooth_K > 1:
-        xyz = gaussians.get_xyz.detach()[None]
-        neighbours = knn_points(xyz, xyz, K=args.smooth_K).idx[0]
+        xyz = gaussians.get_xyz.detach().cpu().numpy()
+        neighbours = torch.from_numpy(cKDTree(xyz).query(xyz, k=args.smooth_K, workers=-1)[1]).cuda()   # (N,K), each point first
 
     background = torch.full((FEATURE_DIM,), float(dataset.white_background), device="cuda")
     stack = []

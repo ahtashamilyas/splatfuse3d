@@ -82,7 +82,7 @@ def training(dataset, opt, pipe, saving_iterations, checkpoint_iterations, check
     app_model.cuda()
     
     if checkpoint:
-        (model_params, first_iter) = torch.load(checkpoint)
+        (model_params, first_iter) = torch.load(checkpoint, weights_only=False)   # our own checkpoint; torch >= 2.6 refuses numpy scalars by default
         gaussians.restore(model_params, opt)
         app_model.load_weights(scene.model_path)
 

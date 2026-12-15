@@ -14,6 +14,7 @@ from segmentation import file_sha256, scene_ply
 
 def mask_scales(points, depth, masks):
     """points (H,W,3) in camera space, depth (H,W), masks (N,H',W') -> (N,)"""
+    masks = masks.to(depth.device)   # masks come from disk on the CPU; depth and rays are on the GPU
     valid = torch.isfinite(depth) & (depth > 0)
     # plane depth can explode on grazing planes / empty pixels; keep those out of the std
     if valid.any():
@@ -43,7 +44,7 @@ def main(dataset, pipe, iteration):
         depth = render(view, gaussians, pipe, background, return_depth_normal=False)["plane_depth"].squeeze()
         points = view.get_rays() * depth[..., None]
         masks = torch.load(os.path.join(dataset.source_path, "sam_masks", view.image_name + ".pt"))
-        torch.save(mask_scales(points, depth, masks.to(depth.device)),
+        torch.save(mask_scales(points, depth, masks),
                    os.path.join(out_dir, view.image_name + ".pt"))
     with open(stamp, "w") as f:
         f.write(file_sha256(scene_ply(dataset.model_path, scene.loaded_iter)))
