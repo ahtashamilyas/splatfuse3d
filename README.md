@@ -1,9 +1,6 @@
 # Geometry-Verified 3D Gaussian Segmentation for Object and Part Extraction
 
 ## Install (Linux, NVIDIA GPU, one environment)
-
-Tested combination: **Python 3.10, torch 2.7.0, torchvision 0.22.0, CUDA 12.6** (SAM 3 asks for CUDA >= 12.6; use the `cu128`
-wheels instead on RTX 50xx). You need a CUDA toolkit (`nvcc`) of the same version as the torch wheel to build the three extensions.
 ```bash
 conda create -n pgsr_saga python=3.10 && conda activate pgsr_saga
 pip install torch==2.7.0 torchvision==0.22.0 --index-url https://download.pytorch.org/whl/cu126
