@@ -43,11 +43,15 @@ def contrastive_loss(rendered, sam_masks, mask_scales, scale_gate, quantile, upp
         padded[0] = -1  # attach a bigger scale
         index = padded.long()
         scales = mask_scales[index]
+        if not (mask_scales < upper_bound_scale).any():
+            return None   # every mask of this view is as large as the largest in the scene: no smaller scale to sample
         second_big_scale = mask_scales[mask_scales < upper_bound_scale].max()
 
         rate = num_sampled_rays / (sam_masks.shape[-1] * sam_masks.shape[-2])
         rays = torch.rand(sam_masks.shape[-2], sam_masks.shape[-1]).to(device) < rate
         rays &= sam_masks.sum(dim=0) != 0
+        if rays.sum() < 2:
+            return None   # too few sampled rays for any pair
 
         mask_size = sam_masks * sam_masks.sum(-1).sum(-1)[:, None, None]
         mean_size = (mask_size.sum(dim=0) / (sam_masks.sum(dim=0) + 1e-9))[rays]
@@ -55,7 +59,7 @@ def contrastive_loss(rendered, sam_masks, mask_scales, scale_gate, quantile, upp
         biggest = pair_size.max()
         pair_size[pair_size == 0] = 1e10
         weight = torch.clamp(biggest / pair_size, 1.0, None)
-        weight = (weight - weight.min()) / (weight.max() - weight.min()) * 9. + 1.
+        weight = (weight - weight.min()) / (weight.max() - weight.min()).clamp(min=1e-9) * 9. + 1.
 
         sampled_masks = sam_masks[:, rays]
         gt_corrs = []
@@ -155,6 +159,8 @@ def train(dataset, pipe, args):
         rendered = render_features(view, model, pipe, background, point_features)["render"]
         loss = contrastive_loss(rendered, masks[view.image_name].cuda().float(), scales[view.image_name].cuda(),
                                 scale_gate, quantile, upper_bound_scale, args.num_sampled_rays, args.rfn)
+        if loss is None:   # degenerate view, see contrastive_loss
+            continue
         loss.backward()
         optimizer.step()
         optimizer.zero_grad(set_to_none=True)
