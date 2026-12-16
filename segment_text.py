@@ -127,10 +127,10 @@ def associate(iou, view_ids, min_iou):
     return list(groups.values())
 
 
-def verified(inside_count, visible_count, min_support):
+def verified(inside_count, visible_count, min_support, keep_unseen=True):
     """bool (N,): in the views that see the Gaussian, at least `min_support` of them put it inside the instance's masks.
-    A Gaussian no training view sees (inside an object, say) cannot be checked and is kept."""
-    return (visible_count == 0) | (inside_count >= min_support * visible_count)
+    A Gaussian no training view sees (inside an object, say) cannot be checked; it is kept unless keep_unseen is False."""
+    return ((visible_count == 0) & keep_unseen) | ((visible_count > 0) & (inside_count >= min_support * visible_count))
 
 
 # ---- the command --------------------------------------------------------------------------------------------------
@@ -247,12 +247,12 @@ def main(dataset, pipe, args):
             if not queries[j]:
                 continue
             candidates = select(features.get_point_features, gates[j], torch.stack(queries[j]), args.threshold)
-            keep = candidates & verified(inside_count[j], visible_count, args.min_support)
+            keep = candidates & verified(inside_count[j], visible_count, args.min_support, not args.drop_unseen)
             if keep.any():
                 score = sum(node_score[i] for i in g) / len(g)
                 found.append((score, scale, keep))
                 print(f"  instance: {len(g)} masks in {len({node_view[i] for i in g})} views, scale {scale:.3f}, score {score:.2f}, "
-                      f"{int(candidates.sum())} candidates -> {int(keep.sum())} Gaussians")
+                      f"{int(candidates.sum())} candidates -> {int(keep.sum())} Gaussians, {int((keep & (visible_count == 0)).sum())} of them unseen")
         if not found:
             raise SystemExit(f"No Gaussian passed for \"{prompt}\". Lower --threshold or --min_support.")
         found.sort(key=lambda f: -f[0])
@@ -274,6 +274,7 @@ if __name__ == "__main__":
     parser.add_argument("--min_views", default=2, type=int, help="views that must contain an instance (at most the number of views with detections)")
     parser.add_argument("--assoc_iou", default=0.25, type=float, help="shared Gaussians (IoU) that make two masks one instance")
     parser.add_argument("--min_support", default=0.5, type=float, help="share of the views seeing a Gaussian that must put it in the masks; 0 turns the check off")
+    parser.add_argument("--drop_unseen", action="store_true", help="also drop Gaussians no training view sees (default: keep them)")
     parser.add_argument("--depth_tol", default=0.05, type=float, help="relative depth difference still counted as visible")
     parser.add_argument("--min_gaussians", default=10, type=int, help="visible Gaussians a mask needs to count")
     parser.add_argument("--min_score", default=0.0, type=float, help="SAM 3 score a mask needs to count")
