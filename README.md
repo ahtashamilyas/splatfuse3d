@@ -10,8 +10,8 @@ pip install torch==2.7.0 torchvision==0.22.0 --index-url https://download.pytorc
 pip install -r requirements.txt
 export TORCH_CUDA_ARCH_LIST="8.6"     # your GPU's compute capability (3090/4090-class: 8.6 / 8.9)
 pip install --no-build-isolation submodules/diff-plane-rasterization submodules/simple-knn submodules/diff-gaussian-rasterization_contrastive_f
-git clone https://github.com/facebookresearch/sam3 && git -C sam3 checkout 931158e   # the commit this code was written against
-pip install -e ./sam3
+git clone https://github.com/facebookresearch/sam3 ../sam3_src && git -C ../sam3_src checkout 931158e   # the commit this code was written against
+pip install -e ../sam3_src   # keep the clone OUTSIDE this folder: a ./sam3 folder here shadows the package
 ```
 Get `sam3.pt` from https://huggingface.co/facebook/sam3 (gated: accept the licence first) and pass it with `--sam3_checkpoint`.
 
@@ -71,7 +71,7 @@ Text selections are saved as `segmentation_res/<prompt with _>.pt` (e.g. `leg_of
 2. masks of different views that cover the same Gaussians (`--assoc_iou`) form one instance; two masks of one view never do;
 3. each instance gets its own SAGA feature scale (median 3D size of its masks, or `--scale`) and one feature query per mask;
 4. candidates = Gaussians within `--threshold` cosine of a query; a candidate is kept only if, in the views that see it, at
-   least `--min_support` of them have it inside the instance's masks (Gaussians no view sees cannot be checked and are kept).
+   least `--min_support` of them have it inside the instance's masks (Gaussians no view sees cannot be checked and are kept unless you pass `--drop_unseen`; the log says how many).
 
 The output keeps the GUI's `{"mask", "ply_sha256"}` (`mask` = all instances together) and adds `instances` (K,N),
 `scores` (mean SAM 3 score, sorted best first) and `scales`. `export.py --instance k` exports one.
