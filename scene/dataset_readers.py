@@ -188,7 +188,7 @@ def readColmapSceneInfo(path, images, eval, llffhold=8):
     ply_path = os.path.join(sparse, "points3D.ply")
     bin_path = os.path.join(sparse, "points3D.bin")
     txt_path = os.path.join(sparse, "points3D.txt")
-    if not os.path.exists(ply_path) or True:
+    if not os.path.exists(ply_path):
         print("Converting point3d.bin to .ply, will happen only the first time you open the scene.")
         try:
             xyz, rgb, _ = read_points3D_binary(bin_path)
