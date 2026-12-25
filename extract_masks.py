@@ -1,14 +1,4 @@
-"""SAM 3 masks for the SAGA pipeline. Run this in the SAM 3 environment (see README), not in the PGSR one.
-
-  grid mode (default)  every object and part of every image  ->  <root>/sam_masks/<image>.pt
-                       This is what get_scale.py and train_features.py read: bool tensor (N,H,W).
-  --text "a" "b"       SAM 3 concept prompts                 ->  <root>/text_masks/<prompt>/<image>.pt
-                       {"masks": bool (K,H,W), "scores": (K,)}, read by segment_text.py.
-
-SAM 3 has no "segment everything" mode, so grid mode runs SAM 3's point-prompt head (the SAM 1 task) on a
-grid of points and filters the result like SAM's SamAutomaticMaskGenerator (predicted IoU, stability score,
-box NMS, minimum area). SAM's small-hole / small-island clean-up is not reproduced.
-"""
+import json
 import os
 import re
 from argparse import ArgumentParser
@@ -17,7 +7,6 @@ import numpy as np
 import torch
 from PIL import Image
 from tqdm import tqdm
-
 
 def mask_nms(masks, scores, thresh, side=256):
     """Greedy NMS on mask IoU (bool (N,H,W)) -> indices to keep, best score first.
@@ -46,7 +35,7 @@ def mask_nms(masks, scores, thresh, side=256):
     return torch.tensor(keep, dtype=torch.long)
 
 
-def grid_masks(model, state, device, per_side=32, batch=16, iou_thresh=0.88, stability_thresh=0.95,
+def grid_masks(model, state, device, per_side=32, batch=16, iou_thresh=0.88, stability_thresh=0.90,
                nms_thresh=0.7, min_area=100):
     """Everything SAM 3's point head finds in one image (state comes from Sam3Processor.set_image) -> bool (N,H,W)."""
     h, w = state["original_height"], state["original_width"]
@@ -133,7 +122,8 @@ def main():
                         help="downsample then segment, or segment then downsample the masks")
     parser.add_argument("--points_per_side", default=32, type=int, help="grid mode: more points find smaller parts")
     parser.add_argument("--pred_iou", default=0.88, type=float, help="grid mode: minimum predicted mask IoU")
-    parser.add_argument("--stability", default=0.95, type=float, help="grid mode: minimum mask stability score")
+    parser.add_argument("--stability", default=0.90, type=float,
+                        help="grid mode: minimum mask stability score (SAM 1's 0.95 removes nearly every large SAM 3 mask)")
     parser.add_argument("--text", nargs="+", help="concept prompts, e.g. \"chair\" \"leg of a chair\"; skips grid mode")
     parser.add_argument("--confidence", default=0.5, type=float, help="SAM 3 detection threshold for --text")
     parser.add_argument("--overwrite", action="store_true", help="replace existing mask files")
@@ -152,11 +142,20 @@ def main():
             raise SystemExit("Two prompts give the same folder name")
     else:
         out_dirs = {None: os.path.join(args.image_root, "sam_masks")}
+    settings = {"downsample": args.downsample, "downsample_type": args.downsample_type,
+                "points_per_side": args.points_per_side, "pred_iou": args.pred_iou, "stability": args.stability,
+                "confidence": args.confidence} if not args.text else {"downsample": args.downsample,
+                "downsample_type": args.downsample_type, "confidence": args.confidence}
     for out in out_dirs.values():
-        taken = [st for _, st in images if os.path.exists(os.path.join(out, st + ".pt"))]
-        if taken and not args.overwrite:
-            raise SystemExit(f"{out} already has masks (e.g. {taken[0]}.pt). Use --overwrite to replace them.")
         os.makedirs(out, exist_ok=True)
+        meta = os.path.join(out, "settings.json")
+        have = any(os.path.exists(os.path.join(out, st + ".pt")) for _, st in images)
+        if have and not args.overwrite:
+            old = json.load(open(meta)) if os.path.exists(meta) else None
+            if old != settings:
+                raise SystemExit(f"{out} has masks made with other or unknown settings ({old}). "
+                                 f"Use --overwrite to replace them.")
+        json.dump(settings, open(meta, "w"))
 
     from sam3.model_builder import build_sam3_image_model
     from sam3.model.sam3_image_processor import Sam3Processor
@@ -166,6 +165,8 @@ def main():
     processor = Sam3Processor(model, device=device, confidence_threshold=args.confidence)
 
     for name, stem in tqdm(images):
+        if not args.overwrite and all(os.path.exists(os.path.join(o, stem + ".pt")) for o in out_dirs.values()):
+            continue
         image = Image.open(os.path.join(folder, name)).convert("RGB")
         full_size = image.size
         if resize_images:
