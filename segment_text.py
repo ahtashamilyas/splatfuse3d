@@ -1,15 +1,3 @@
-"""Text-prompted 3D selection: SAM 3 finds the concept in the images, PGSR geometry and the SAGA features lift it to 3D.
-
-extract_masks.py --text "chair" gives, per training image, the 2D masks SAM 3 found. Here
-  1. every mask is lifted to the PGSR Gaussians it covers (projected centre inside the mask, depth equal to the rendered
-     plane depth, so occluded Gaussians do not count);
-  2. masks of different views that cover the same Gaussians are one instance (two masks of one view never are);
-  3. each instance gets its own SAGA feature scale (median 3D size of its masks) and a query per mask in that feature space;
-  4. candidates are the Gaussians whose feature is close to a query; a candidate stays only if, in the views that see it,
-     it mostly lies inside the instance's masks (--min_support).
-The saved file keeps the GUI's format ("mask" = all instances together, so export.py works unchanged) and adds the
-separate instances.
-"""
 import os
 from argparse import ArgumentParser
 
